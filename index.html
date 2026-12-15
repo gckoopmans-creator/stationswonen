@@ -959,6 +959,31 @@ body.opstart .startknop{display:none}
 .maatregelen,.afstand{grid-template-columns:repeat(2,minmax(0,1fr))}
 .maat>div{min-width:0}
 @media (max-width:600px){.maatregelen,.afstand{grid-template-columns:minmax(0,1fr)}}
+
+.voortgang span.ja{background:#2f8f5b}.voortgang span.nee{background:#c0392b}.voortgang span.nu{background:var(--groen);opacity:.5}
+.scorebalk{display:flex;justify-content:space-between;gap:8px;margin-bottom:14px;font-weight:700;font-size:15px}
+.scorebalk span{background:#f3f6f5;border-radius:999px;padding:5px 14px}
+.scorebalk span.heet{background:#fff1d6;color:#a65f00;animation:puls .6s}
+@keyframes puls{50%{transform:scale(1.18)}}
+.uitleg-q .reeks{display:inline-block;background:#fff1d6;color:#a65f00;border-radius:999px;padding:1px 10px;font-weight:700;font-size:14px;margin-left:4px}
+.quizstart{text-align:center;padding:40px 26px}
+.lolly{font-size:72px;line-height:1;animation:wiebel 2s infinite}
+.lolly.groot{font-size:92px}
+@keyframes wiebel{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
+.lollybanner{display:inline-block;background:#fff1d6;color:#7a4700;border:2px dashed #f2b705;border-radius:14px;padding:12px 22px;margin:8px 0 22px;font-size:20px}
+.lollybanner.klein{font-size:16px;padding:8px 16px;margin:14px 0 4px}
+.rapport{display:inline-block;background:#e3f1ef;color:var(--groen);font-weight:800;font-size:20px;border-radius:999px;padding:6px 18px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+.chip{border-radius:999px;padding:3px 10px;font-weight:700;font-size:14px}
+.chip.ja{background:#e6f5ec}.chip.nee{background:#fbe9e7}
+.lollywin{text-align:center;background:linear-gradient(135deg,#fff7de,#ffe9a8);border:3px solid #f2b705;border-radius:16px;padding:22px;margin:10px 0 18px}
+.lollywin h2{margin:6px 0;font-size:28px}
+.streakinfo{font-weight:700;color:#a65f00}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:999}
+.confetti span{position:absolute;top:-30px;font-size:26px;width:12px;height:16px;border-radius:2px;animation:val 3s linear forwards}
+.confetti span:not(:empty){width:auto;height:auto;background:none!important}
+@keyframes val{to{transform:translate(var(--zij),110vh) rotate(720deg);opacity:.9}}
+@media (prefers-reduced-motion:reduce){.lolly{animation:none}}
 </style>
 </head>
 <body>
@@ -1690,7 +1715,7 @@ const HUIZEN = [
       ["#kaart", "📍", "Kaart van het gebied", "Waar staan de woningen? Verschuif en zoom zoals op Google Maps.", "± 1 minuut"],
       ["#zoeker", "🔎", "Woningzoeker", "Beantwoord 3 vragen en ontdek welke woning bij jou past.", "± 1 minuut"],
       ["#duurzaam", "🌿", "Duurzaam rekenen", "Wat kost verduurzamen en wat levert het op? Kies zelf de maatregelen.", "± 2 minuten"],
-      ["#quiz", "🧠", "Quiz", "9 vragen over het stationsgebied en duurzaam wonen. Hoeveel heb jij goed?", "± 3 minuten"],
+      ["#quiz", "🧠", "Quiz", "9 vragen over het stationsgebied en duurzaam wonen. Alles goed? Dan krijg je een lolly 🍭", "± 3 minuten"],
       ["#over", "📊", "Ons onderzoek", "Onze vraag, onze deelvragen en wat we hebben gevonden.", "± 2 minuten"]
     ];
     app.innerHTML = '<div class="wrap start"><div class="hero"><h1>Wonen bij het station</h1>' +
@@ -1715,26 +1740,61 @@ const HUIZEN = [
     { c: "Duurzaam wonen", v: "Wat gebeurt er op 1 januari 2027 met de salderingsregeling voor zonnepanelen?", o: ["Hij wordt uitgebreid", "Hij stopt", "Er verandert niets"], g: 1, u: "De salderingsregeling stopt. Je krijgt daarna minder terug voor stroom die je teruglevert aan het net." },
     { c: "Duurzaam wonen", v: "Hoeveel jaar duurt het volgens onze berekening ongeveer voor zonnepanelen zich terugbetaald hebben?", o: ["Ongeveer 7 jaar", "Ongeveer 3 jaar", "Ongeveer 20 jaar"], g: 0, u: "Met onze aannames kosten 8 zonnepanelen €3.200 en leveren ze ongeveer €440 per jaar op. Dat is ongeveer 7 jaar.", b: "Onze eigen berekening" }
   ];
-  var qz = { i: 0, score: 0 };
+  var qz = { i: 0, score: 0, streak: 0, beste: 0, start: false, res: [] };
+  var GOED = ["Yes! 🎉", "Top! 💪", "Raak! 🎯", "Slim! 🧠", "Lekker bezig! 🔥", "Goed zo! ⭐"];
+  var FOUT = ["Oei, net mis. 😅", "Helaas! 🙈", "Bijna! 🤏", "Dat was lastig. 🤔"];
+  function kies(lijst) { return lijst[Math.floor(Math.random() * lijst.length)]; }
+  function confetti(aantal) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var d = document.createElement("div"); d.className = "confetti";
+    var deeltjes = ["🎉", "🍭", "⭐", "🎊", "✨"], kl = ["#f2b705", "#2f8f5b", "#3b82c4", "#8a4fb3", "#e4572e"];
+    for (var i = 0; i < aantal; i++) {
+      var p = document.createElement("span");
+      if (i % 3 === 0) p.textContent = deeltjes[i % deeltjes.length]; else p.style.background = kl[i % kl.length];
+      p.style.left = Math.round(Math.random() * 100) + "%";
+      p.style.animationDelay = (Math.random() * 0.6).toFixed(2) + "s";
+      p.style.animationDuration = (1.8 + Math.random() * 1.6).toFixed(2) + "s";
+      p.style.setProperty("--zij", Math.round(Math.random() * 160 - 80) + "px");
+      d.appendChild(p);
+    }
+    document.body.appendChild(d);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 4500);
+  }
   function toonQuiz() {
     huidigHuis = null; zetNav("quiz");
-    var q = QUIZ[qz.i];
-    if (!q) {
-      var n = qz.score, tekst = n === QUIZ.length ? "Perfect! Jij weet alles over het stationsgebied en duurzaam wonen." : n >= Math.ceil(QUIZ.length * 0.6) ? "Goed gedaan! Je weet al best veel." : "Dat kan beter, maar nu weet je meer dan voor de quiz.";
-      app.innerHTML = '<div class="zoeker"><div class="vraag"><h1>Jouw score: ' + n + " van de " + QUIZ.length + "</h1><p class=\"sub\">" + tekst + '</p><div class="opties"><button type="button" class="optie" id="qOpnieuw">Opnieuw proberen</button><a class="optie" href="#start" style="text-decoration:none">Terug naar de start</a></div></div></div>';
-      document.getElementById("qOpnieuw").addEventListener("click", function () { qz = { i: 0, score: 0 }; toonQuiz(); });
+    if (!qz.start) {
+      app.innerHTML = '<div class="zoeker"><div class="vraag quizstart"><div class="lolly">🍭</div><h1>Quiz: hoeveel weet jij?</h1><p class="sub">' + QUIZ.length + ' vragen over het stationsgebied en duurzaam wonen.</p><div class="lollybanner">Alles goed? Dan krijg je een <b>lolly</b>!</div><button type="button" class="knop p" id="qStart" style="width:auto;padding:14px 34px;font-size:19px">Start de quiz</button></div></div>';
+      document.getElementById("qStart").addEventListener("click", function () { qz.start = true; toonQuiz(); });
+      window.scrollTo(0, 0);
       return;
     }
-    app.innerHTML = '<div class="zoeker"><div class="vraag"><div class="voortgang">' + QUIZ.map(function (x, i) { return '<span class="' + (i <= qz.i ? "klaar" : "") + '"></span>'; }).join("") + "</div>" +
+    var q = QUIZ[qz.i];
+    if (!q) {
+      var n = qz.score, alles = n === QUIZ.length, hoog = n >= QUIZ.length - 2;
+      var titel = alles ? "🏆 Stationsgebied-expert!" : hoog ? "🥈 Bijna perfect!" : n >= Math.ceil(QUIZ.length * 0.5) ? "🥉 Goed bezig!" : "🌱 Beginnende ontdekker";
+      var tekst = alles ? "Alles goed! Jij weet alles over het stationsgebied en duurzaam wonen." : hoog ? "Nog een keer zonder fout en je krijgt een lolly." : n >= Math.ceil(QUIZ.length * 0.5) ? "Je weet al best veel. Probeer het nog een keer voor de lolly." : "Dat kan beter, maar nu weet je meer dan voor de quiz. Probeer het nog eens!";
+      var chips = qz.res.map(function (r, i) { return '<span class="chip ' + (r ? "ja" : "nee") + '">' + (i + 1) + (r ? " ✅" : " ❌") + "</span>"; }).join("");
+      var lolly = alles ? '<div class="lollywin"><div class="lolly groot">🍭</div><h2>Je hebt een lolly verdiend!</h2><p>Laat dit scherm zien aan Gijs, Thijmen of Job en pak je lolly.</p></div>' : '<div class="lollybanner klein">Alles goed = een lolly 🍭</div>';
+      app.innerHTML = '<div class="zoeker"><div class="vraag eind"><div class="rapport">' + titel + "</div><h1>Jouw score: " + n + " van de " + QUIZ.length + '</h1><p class="sub">' + tekst + '</p><div class="chips">' + chips + "</div>" + lolly + (qz.beste > 1 ? '<p class="streakinfo">🔥 Langste reeks goed: ' + qz.beste + "</p>" : "") + '<div class="opties"><button type="button" class="optie" id="qOpnieuw">Opnieuw proberen</button><a class="optie" href="#start" style="text-decoration:none">Terug naar de start</a></div></div></div>';
+      document.getElementById("qOpnieuw").addEventListener("click", function () { qz = { i: 0, score: 0, streak: 0, beste: 0, start: true, res: [] }; toonQuiz(); });
+      window.scrollTo(0, 0);
+      if (alles) { confetti(90); setTimeout(function () { confetti(60); }, 1800); }
+      return;
+    }
+    app.innerHTML = '<div class="zoeker"><div class="vraag"><div class="scorebalk"><span>⭐ ' + qz.score + '</span><span class="' + (qz.streak > 1 ? "heet" : "") + '">🔥 ' + qz.streak + '</span><span>🍭 alles goed = lolly</span></div><div class="voortgang">' + QUIZ.map(function (x, i) { return '<span class="' + (i < qz.res.length ? (qz.res[i] ? "ja" : "nee") : i === qz.i ? "nu" : "") + '"></span>'; }).join("") + "</div>" +
       '<p class="qcat">' + q.c + "</p><h2>" + q.v + '</h2><p class="sub">Vraag ' + (qz.i + 1) + " van " + QUIZ.length + '</p><div class="opties qopties">' +
       q.o.map(function (o, i) { return '<button type="button" class="optie" data-k="' + i + '">' + o + "</button>"; }).join("") + '</div><div id="qUit"></div></div></div>';
     window.scrollTo(0, 0);
     app.querySelectorAll(".optie").forEach(function (b) {
       b.addEventListener("click", function () {
         var k = parseInt(b.getAttribute("data-k"), 10), goed = k === q.g;
-        if (goed) qz.score++;
+        qz.res.push(goed);
+        if (goed) { qz.score++; qz.streak++; if (qz.streak > qz.beste) qz.beste = qz.streak; confetti(qz.streak > 2 ? 40 : 22); } else { qz.streak = 0; }
         app.querySelectorAll(".optie").forEach(function (x, i) { x.disabled = true; if (i === q.g) x.classList.add("goed"); else if (x === b) x.classList.add("fout"); });
-        document.getElementById("qUit").innerHTML = '<div class="uitleg-q ' + (goed ? "ja" : "nee") + '"><b>' + (goed ? "Goed!" : "Helaas, dat is niet juist.") + "</b> " + q.u + (q.b ? '<div class="qbron">Bron: ' + q.b + "</div>" : "") + '</div><button type="button" class="knop p" id="qVerder" style="width:auto;padding:10px 26px">' + (qz.i + 1 < QUIZ.length ? "Volgende vraag" : "Bekijk je score") + "</button>";
+        var sb = app.querySelectorAll(".scorebalk span"); sb[0].textContent = "⭐ " + qz.score; sb[1].textContent = "🔥 " + qz.streak; sb[1].className = qz.streak > 1 ? "heet" : "";
+        var rij = app.querySelectorAll(".voortgang span"); rij[qz.i].className = goed ? "ja" : "nee";
+        var reeks = goed && qz.streak > 2 ? " <span class=\"reeks\">" + qz.streak + " op een rij! 🔥</span>" : "";
+        document.getElementById("qUit").innerHTML = '<div class="uitleg-q ' + (goed ? "ja" : "nee") + '"><b>' + (goed ? kies(GOED) : kies(FOUT)) + "</b>" + reeks + " " + q.u + (q.b ? '<div class="qbron">Bron: ' + q.b + "</div>" : "") + '</div><button type="button" class="knop p" id="qVerder" style="width:auto;padding:10px 26px">' + (qz.i + 1 < QUIZ.length ? "Volgende vraag" : "Bekijk je score") + "</button>";
         document.getElementById("qVerder").addEventListener("click", function () { qz.i++; toonQuiz(); });
       });
     });
