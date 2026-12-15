@@ -1805,7 +1805,18 @@ const HUIZEN = [
     Q("Duurzaam wonen", "Welke maatregel verdient zich in onze berekening in geld helemaal niet terug?", "Het groene dak", ["Zonnepanelen", "Isolatie", "De warmtepomp"], 2, "Het groene dak (€ 3.600) levert geen geld op. Het is wel koeler, houdt regenwater vast en helpt de natuur. Daarom zit het toch in het plan voor de dure koopwoningen.", "Onze eigen berekening, Sedumspecialist"),
     Q("Het geld", "Hoeveel houdt de gemeente volgens ons onderzoek over na de verkoop van de grond aan de projectontwikkelaar?", "Ongeveer € 3,1 miljoen", ["Ongeveer € 31 miljoen", "Ongeveer € 300.000", "Ongeveer € 13 miljoen"], 1, "De gemeente heeft ongeveer € 130,9 miljoen kosten en verkoopt de grond voor € 134,0 miljoen. Er blijft dus ongeveer € 3,1 miljoen over, een marge van 2,3%.", "Onze eigen berekening")
   ];
-  var qz = { i: 0, score: 0, streak: 0, beste: 0, start: false, res: [] };
+  var QKEY = "stationswonen-quiz-poging";
+  function qzLeeg() { return { i: 0, score: 0, streak: 0, beste: 0, start: false, res: [] }; }
+  function qzOpslaan() { try { localStorage.setItem(QKEY, JSON.stringify(qz)); } catch (e) {} }
+  function qzWis() { try { localStorage.removeItem(QKEY); } catch (e) {} }
+  function qzLaad() {
+    try {
+      var o = JSON.parse(localStorage.getItem(QKEY) || "null");
+      if (o && o.start && Array.isArray(o.res)) { if (o.res.length > o.i) o.i = o.res.length; return o; }
+    } catch (e) {}
+    return null;
+  }
+  var qz = qzLaad() || qzLeeg();
   var GOED = ["Yes! 🎉", "Top! 💪", "Raak! 🎯", "Slim! 🧠", "Lekker bezig! 🔥", "Goed zo! ⭐"];
   var FOUT = ["Oei, net mis. 😅", "Helaas! 🙈", "Bijna! 🤏", "Dat was lastig. 🤔"];
   function kies(lijst) { return lijst[Math.floor(Math.random() * lijst.length)]; }
@@ -1828,8 +1839,8 @@ const HUIZEN = [
   function toonQuiz() {
     huidigHuis = null; zetNav("quiz");
     if (!qz.start) {
-      app.innerHTML = '<div class="zoeker"><div class="vraag quizstart"><div class="lolly">🍭</div><h1>Quiz: hoeveel weet jij?</h1><p class="sub">' + QUIZ.length + ' vragen over het stationsgebied en duurzaam wonen.</p><div class="lollybanner">Alles goed? Dan krijg je een <b>lolly</b>!</div><button type="button" class="knop p" id="qStart" style="width:auto;padding:14px 34px;font-size:19px">Start de quiz</button></div></div>';
-      document.getElementById("qStart").addEventListener("click", function () { qz.start = true; toonQuiz(); });
+      app.innerHTML = '<div class="zoeker"><div class="vraag quizstart"><div class="lolly">🍭</div><h1>Quiz: hoeveel weet jij?</h1><p class="sub">' + QUIZ.length + ' vragen over het stationsgebied en duurzaam wonen. Let op: je hebt maar <b>één poging</b>.</p><div class="lollybanner">Alles goed? Dan krijg je een <b>lolly</b>!</div><button type="button" class="knop p" id="qStart" style="width:auto;padding:14px 34px;font-size:19px">Start de quiz</button></div></div>';
+      document.getElementById("qStart").addEventListener("click", function () { qz.start = true; qzOpslaan(); toonQuiz(); });
       window.scrollTo(0, 0);
       return;
     }
@@ -1837,11 +1848,10 @@ const HUIZEN = [
     if (!q) {
       var n = qz.score, alles = n === QUIZ.length, hoog = n >= QUIZ.length - 2;
       var titel = alles ? "🏆 Stationsgebied-expert!" : hoog ? "🥈 Bijna perfect!" : n >= Math.ceil(QUIZ.length * 0.5) ? "🥉 Goed bezig!" : "🌱 Beginnende ontdekker";
-      var tekst = alles ? "Alles goed! Jij weet alles over het stationsgebied en duurzaam wonen." : hoog ? "Nog een keer zonder fout en je krijgt een lolly." : n >= Math.ceil(QUIZ.length * 0.5) ? "Je weet al best veel. Probeer het nog een keer voor de lolly." : "Dat kan beter, maar nu weet je meer dan voor de quiz. Probeer het nog eens!";
+      var tekst = alles ? "Alles goed! Jij weet alles over het stationsgebied en duurzaam wonen." : hoog ? "Net geen lolly: je moest alles goed hebben. Je had maar één poging." : n >= Math.ceil(QUIZ.length * 0.5) ? "Je weet al best veel over het stationsgebied." : "Dat kan beter, maar nu weet je meer dan voor de quiz.";
       var chips = qz.res.map(function (r, i) { return '<span class="chip ' + (r ? "ja" : "nee") + '">' + (i + 1) + (r ? " ✅" : " ❌") + "</span>"; }).join("");
       var lolly = alles ? '<div class="lollywin"><div class="lolly groot">🍭</div><h2>Je hebt een lolly verdiend!</h2><p>Laat dit scherm zien aan Gijs, Thijmen of Job en pak je lolly.</p></div>' : '<div class="lollybanner klein">Alles goed = een lolly 🍭</div>';
-      app.innerHTML = '<div class="zoeker"><div class="vraag eind"><div class="rapport">' + titel + "</div><h1>Jouw score: " + n + " van de " + QUIZ.length + '</h1><p class="sub">' + tekst + '</p><div class="chips">' + chips + "</div>" + lolly + (qz.beste > 1 ? '<p class="streakinfo">🔥 Langste reeks goed: ' + qz.beste + "</p>" : "") + '<div class="opties"><button type="button" class="optie" id="qOpnieuw">Opnieuw proberen</button><a class="optie" href="#start" style="text-decoration:none">Terug naar de start</a></div></div></div>';
-      document.getElementById("qOpnieuw").addEventListener("click", function () { qz = { i: 0, score: 0, streak: 0, beste: 0, start: true, res: [] }; toonQuiz(); });
+      app.innerHTML = '<div class="zoeker"><div class="vraag eind"><div class="rapport">' + titel + "</div><h1>Jouw score: " + n + " van de " + QUIZ.length + '</h1><p class="sub">' + tekst + '</p><div class="chips">' + chips + "</div>" + lolly + (qz.beste > 1 ? '<p class="streakinfo">🔥 Langste reeks goed: ' + qz.beste + "</p>" : "") + '<p class="klein">Je hebt maar één poging per persoon.</p><div class="opties"><a class="optie" href="#start" style="text-decoration:none">Terug naar de start</a></div></div></div>';
       window.scrollTo(0, 0);
       if (alles) { confetti(90); setTimeout(function () { confetti(60); }, 1800); }
       return;
@@ -1856,11 +1866,12 @@ const HUIZEN = [
         qz.res.push(goed);
         if (goed) { qz.score++; qz.streak++; if (qz.streak > qz.beste) qz.beste = qz.streak; confetti(qz.streak > 2 ? 40 : 22); } else { qz.streak = 0; }
         app.querySelectorAll(".optie").forEach(function (x, i) { x.disabled = true; if (i === q.g) x.classList.add("goed"); else if (x === b) x.classList.add("fout"); });
+        qzOpslaan();
         var sb = app.querySelectorAll(".scorebalk span"); sb[0].textContent = "⭐ " + qz.score; sb[1].textContent = "🔥 " + qz.streak; sb[1].className = qz.streak > 1 ? "heet" : "";
         var rij = app.querySelectorAll(".voortgang span"); rij[qz.i].className = goed ? "ja" : "nee";
         var reeks = goed && qz.streak > 2 ? " <span class=\"reeks\">" + qz.streak + " op een rij! 🔥</span>" : "";
         document.getElementById("qUit").innerHTML = '<div class="uitleg-q ' + (goed ? "ja" : "nee") + '"><b>' + (goed ? kies(GOED) : kies(FOUT)) + "</b>" + reeks + " " + q.u + (q.b ? '<div class="qbron">Bron: ' + q.b + "</div>" : "") + '</div><button type="button" class="knop p" id="qVerder" style="width:auto;padding:10px 26px">' + (qz.i + 1 < QUIZ.length ? "Volgende vraag" : "Bekijk je score") + "</button>";
-        document.getElementById("qVerder").addEventListener("click", function () { qz.i++; toonQuiz(); });
+        document.getElementById("qVerder").addEventListener("click", function () { qz.i++; qzOpslaan(); toonQuiz(); });
       });
     });
   }
@@ -1929,6 +1940,7 @@ const HUIZEN = [
     if (mk) return toonKaart(mk[1] ? parseInt(mk[1], 10) : 0);
     if (hash === "#start" || hash === "#start" || hash === "") return toonStart();
     if (hash === "#woningen") { favPagina = false; return toonLijst(false); }
+    if (hash === "#quiz-nieuw") { qz = qzLeeg(); qzWis(); location.hash = "#quiz"; return; }
     if (hash === "#quiz") return toonQuiz();
     if (hash === "#zoeker") return toonZoeker(0);
     if (hash === "#duurzaam") return toonRekenen();
@@ -1949,7 +1961,7 @@ const HUIZEN = [
   function reset() {
     clearTimeout(timer);
     timer = setTimeout(function () {
-      favs = {}; filter = "alle"; sorteer = "standaard"; maxPrijs = 0; minSlaap = 0; vergelijk = []; zk = {}; qz = { i: 0, score: 0 }; welkomDicht = false; rek = { gd: true, zp: true, wp: true, is: true, n: 2000 }; favTel(); toonBalk();
+      favs = {}; filter = "alle"; sorteer = "standaard"; maxPrijs = 0; minSlaap = 0; vergelijk = []; zk = {}; qz = qzLeeg(); qzWis(); welkomDicht = false; rek = { gd: true, zp: true, wp: true, is: true, n: 2000 }; favTel(); toonBalk();
       if (location.hash && location.hash !== "#start") location.hash = "#start"; else route();
     }, 180000);
   }
